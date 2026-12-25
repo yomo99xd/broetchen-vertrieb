@@ -181,4 +181,20 @@ a{color:inherit}
 #view:not(.enter) .locate::before,#view:not(.enter) .save .btn::before{animation:none}
 nav a[aria-current] span{animation:pop .3s cubic-bezier(.3,1.7,.5,1)}
 .peek svg{animation:peek .7s cubic-bezier(.2,1.4,.4,1) backwards}.peek .r2{animation-delay:.1s}.peek .r3{animation-delay:.2s}@keyframes peek{from{translate:0 60px}}
-@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.wave{display:none}}
+/* Start: Brötchen hüpfen einmal quer übers Bild. Endet auch ohne Skript von selbst. */
+#splash{position:fixed;inset:0;z-index:20;background:var(--sky);color:var(--on-sky);overflow:hidden;animation:away .32s 1.8s cubic-bezier(.6,0,.8,.3) forwards}
+#splash.skip{animation:away .18s forwards}
+#splash p{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:clamp(34px,10.5vw,60px);font-weight:800;letter-spacing:-.04em;animation:title .5s .15s cubic-bezier(.2,1.5,.4,1) backwards}
+.run{position:absolute;left:0;top:calc(56% + (var(--i) - 2)*9px);width:104px;animation:run 1.3s calc(var(--i)*.14s) linear both}
+.hop{animation:hopp .22s calc(var(--i)*.14s) cubic-bezier(.2,.6,.45,1) 6 alternate both}
+.hop svg{display:block;width:104px;height:75px;transform-origin:50% 100%;animation:squash .44s calc(var(--i)*.14s) 3 both}
+.run b{display:block;width:70px;height:10px;margin:-5px auto 0;border-radius:50%;background:#5a2a0a;opacity:.25;animation:shade .22s calc(var(--i)*.14s) ease-out 6 alternate both}
+@keyframes run{from{transform:translateX(-150px)}to{transform:translateX(calc(100vw + 30px))}}
+@keyframes hopp{from{transform:translateY(0)}to{transform:translateY(-120px)}}
+@keyframes squash{0%,100%{transform:scale(1.13,.82)}16%,84%{transform:scale(.96,1.05)}50%{transform:rotate(13deg)}}
+@keyframes shade{to{transform:scale(.55);opacity:.1}}
+@keyframes title{from{transform:translateY(24px) scale(.85);opacity:0}}
+@keyframes away{to{transform:translateY(-100%);visibility:hidden}}
+#splash~header .peek svg{animation-delay:1.8s}#splash~header .peek .r2{animation-delay:1.9s}#splash~header .peek .r3{animation-delay:2s}
+#splash.skip~header .peek svg{animation:none}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}.wave,#splash{display:none}}

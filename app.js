@@ -530,6 +530,8 @@ document.addEventListener('visibilitychange', () => { document.hidden ? stopWatc
 addEventListener('hashchange', () => { confirmId = ''; if (!['strassen', 'strasse', 'haus'].includes(view())) query = ''; draw(true); });
 
 /* ---------- Start ---------- */
+$('splash').addEventListener('pointerdown', () => $('splash').classList.add('skip'));
+$('splash').addEventListener('animationend', e => { if (e.target === $('splash')) $('splash').hidden = true; });
 (async () => {
   if (DEMO) {
     window.BR_DEMO.forEach(r => data.set(r.id, r));

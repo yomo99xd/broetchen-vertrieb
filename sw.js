@@ -1,5 +1,5 @@
 // App-Dateien offline vorhalten. Bei jeder Änderung an der App VERSION hochzählen.
-const PREFIX = 'broetchenrunde-', VERSION = PREFIX + '9';
+const PREFIX = 'broetchenrunde-', VERSION = PREFIX + '10';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'fonts/jakarta.woff2', 'leaflet/leaflet.js', 'leaflet/leaflet.css'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
