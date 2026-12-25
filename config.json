@@ -1,0 +1,7 @@
+{
+  "adressdienste": [
+    { "typ": "nominatim", "url": "https://nominatim.openstreetmap.org/reverse" },
+    { "typ": "photon", "url": "https://photon.komoot.io/reverse" }
+  ],
+  "googleMapsSchluessel": ""
+}
