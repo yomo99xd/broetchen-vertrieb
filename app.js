@@ -210,7 +210,7 @@ const openMap = async () => {
     try {
       const c = (await config()).karte; await loadLeaflet();
       if (!map.box) {
-        map.box = L.map('mapbox', { zoomControl: false, attributionControl: false }).setView([51.2, 10.3], 6);
+        map.box = L.map('mapbox', { zoomControl: false, attributionControl: false }).setView(here ? [here.la, here.lo] : [51.2, 10.3], here ? 18 : 6);
         L.control.attribution({ prefix: false }).addTo(map.box);
         L.tileLayer(c.url, { maxZoom: c.maxZoom, attribution: c.hinweis }).addTo(map.box);
         map.box.on('dragstart', () => { map.follow = false; $('follow').hidden = false; });
