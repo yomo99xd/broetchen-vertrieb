@@ -149,7 +149,7 @@ const locate = async () => {
       locMsg = 'Beispieladresse. Den echten Standort gibt es erst in der fertigen App.';
     } else {
       const c = await measure();
-      here = { la: c.latitude, lo: c.longitude, t: Date.now() }; map.open ? showMap() : drawMap();
+      here = { la: c.latitude, lo: c.longitude, acc: c.accuracy, t: Date.now() }; $('maplink').href = mapLink();
       locMsg = 'Adresse wird gesucht …'; draw();
       const a = await lookup(c.latitude, c.longitude), acc = Math.round(c.accuracy);
       const near = a.nr && metres(c.latitude, c.longitude, a.la, a.lo) < 45 && acc <= 60;
@@ -166,53 +166,66 @@ const locate = async () => {
   if (view() === 'erfassen') draw();
 };
 
-/* ---------- Google-Karte: lädt erst, wenn man sie aufklappt ---------- */
+/* ---------- Karte: lädt erst, wenn man sie aufklappt ---------- */
 let here = null;
-const map = { open: false, msg: '', key: null, src: '' };
-// Google nimmt für den Pin keine Koordinaten, aber Plus Codes (11 Stellen, etwa 3 m genau).
-const plusCode = (la, lo) => {
-  const A = '23456789CFGHJMPQRVWX';
-  let y = Math.floor((la + 90) * 8000 * 5 + 1e-6), x = Math.floor((lo + 180) * 8000 * 4 + 1e-6);
-  let c = A[y % 5 * 4 + x % 4]; y = Math.floor(y / 5); x = Math.floor(x / 4);
-  for (let i = 0; i < 5; i++) { c = A[y % 20] + A[x % 20] + c; y = Math.floor(y / 20); x = Math.floor(x / 20); }
-  return c.slice(0, 8) + '+' + c.slice(8);
+const map = { open: false, box: null, dot: null, ring: null, watch: null, follow: true };
+const mapLink = () => { // ohne Position zeigt Google Maps von selbst den eigenen Standort
+  const f = !DEMO && here && Date.now() - here.t < 120000;
+  return 'https://www.google.com/maps/@?api=1&map_action=map' + (f ? `&center=${here.la.toFixed(6)},${here.lo.toFixed(6)}&zoom=17` : '');
 };
-const place = () => here ? `${here.la.toFixed(6)},${here.lo.toFixed(6)}` : form.street.trim() ? `${form.street} ${form.nr}, ${form.zip} ${form.city}`.trim() : '';
-const drawMap = () => {
-  // Ohne Position zeigt Google Maps von selbst den eigenen Standort.
-  const fresh = !DEMO && here && Date.now() - here.t < 120000, link = 'https://www.google.com/maps/@?api=1&map_action=map' + (fresh ? `&center=${here.la.toFixed(6)},${here.lo.toFixed(6)}&zoom=17` : '');
-  const face = small => `<span class="dot">${svg('<path d="M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/>')}</span><span><strong>Karte</strong><small>${small}</small></span>`;
-  if (!DEMO && !map.key) { // ohne Google-Schlüssel: ein Tipp öffnet direkt Google Maps
-    $('map').innerHTML = `<a class="maphead" id="maplink" target="_blank" rel="noopener" href="${esc(link)}">${face('In Google Maps öffnen')}<span class="go-on">${UI.next}</span></a>`;
-    return;
-  }
-  $('map').innerHTML = `<button class="maphead" data-a="map" aria-expanded="${map.open}">${face('Wo bin ich im Wohngebiet?')}<span class="turn">${UI.next}</span></button>
-  ${map.open ? `<div id="mapbox">${map.src ? '' : `<div class="nomap">${svg('<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.500"/>')}<p>${esc(map.msg)}</p></div>`}</div>
-  <div class="row">${map.src ? `<button class="btn" data-a="mapnow">${UI.route}Neu orten</button>` : ''}<a class="btn" target="_blank" rel="noopener" href="${esc(link)}">In Google Maps öffnen</a></div>` : ''}`;
-  if (map.open && map.src) {
-    const f = Object.assign(document.createElement('iframe'), { src: map.src, title: 'Google-Karte mit deinem Standort', referrerPolicy: 'strict-origin-when-cross-origin', allowFullscreen: true });
-    $('mapbox').append(f);
-  }
+const mapNote = t => { $('mapnote').textContent = t; $('mapnote').hidden = !t; };
+const buildMap = () => {
+  $('map').innerHTML = `<button class="maphead" data-a="map" aria-expanded="false"><span class="dot">${svg('<path d="M9 4L3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/>')}</span><span><strong>Karte</strong><small>Wo bin ich im Wohngebiet?</small></span><span class="turn">${UI.next}</span></button>
+  <div id="mapopen" hidden><div class="mapwrap"><div id="mapbox"></div><p id="mapnote" role="status" hidden></p><button id="follow" data-a="follow" aria-label="Zu meinem Standort" hidden>${UI.route}</button></div>
+  <a class="btn wide" id="maplink" target="_blank" rel="noopener" href="${esc(mapLink())}">In Google Maps öffnen</a></div>`;
 };
-const showMap = async fresh => {
-  map.src = '';
-  if (DEMO) { map.msg = 'In der fertigen App siehst du hier die Google-Karte mit deinem Standort. In der Vorschau kann sie nicht laden.'; return drawMap(); }
-  if (navigator.onLine === false) { map.msg = 'Kein Internet, deshalb keine Karte.'; return drawMap(); }
-  if (fresh || !here || Date.now() - here.t > 120000) {
-    map.msg = 'Standort wird bestimmt …'; drawMap();
-    try { const c = await measure(); here = { la: c.latitude, lo: c.longitude, t: Date.now() }; } catch { here = null; }
+const loadLeaflet = () => window.L ? Promise.resolve() : new Promise((ok, no) => {
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'leaflet/leaflet.css' }));
+  document.head.append(Object.assign(document.createElement('script'), { src: 'leaflet/leaflet.js', onload: ok, onerror: e => { e.target.remove(); no(e); } }));
+});
+const showHere = zoom => {
+  const p = [here.la, here.lo];
+  if (!map.dot) {
+    map.ring = L.circle(p, { radius: here.acc, stroke: false, fillColor: '#2f6df0', fillOpacity: .16, interactive: false }).addTo(map.box);
+    map.dot = L.circleMarker(p, { radius: 9, color: '#fff', weight: 3, fillColor: '#2f6df0', fillOpacity: 1, interactive: false }).addTo(map.box);
   }
-  const q = here ? plusCode(here.la, here.lo) : place();
-  if (q) map.src = `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(map.key)}&q=${encodeURIComponent(q)}&zoom=17&language=de`;
-  else map.msg = 'Kein Standort gefunden. Trage oben eine Straße ein oder öffne Google Maps.';
-  drawMap();
+  map.ring.setLatLng(p).setRadius(here.acc); map.dot.setLatLng(p);
+  if (map.follow) zoom ? map.box.setView(p, 18) : map.box.panTo(p);
+  $('maplink').href = mapLink();
+};
+const stopWatch = () => { if (map.watch !== null) navigator.geolocation.clearWatch(map.watch); map.watch = null; };
+const startWatch = () => { // nur solange die Karte sichtbar ist, das schont den Akku
+  if (DEMO || !map.open || !map.box || map.watch !== null || document.hidden || view() !== 'erfassen') return;
+  if (!navigator.geolocation) return mapNote('Dieses Gerät gibt keinen Standort her.');
+  if (!map.dot) mapNote('Standort wird bestimmt …');
+  map.watch = navigator.geolocation.watchPosition(({ coords: c }) => {
+    const first = !map.dot;
+    here = { la: c.latitude, lo: c.longitude, acc: c.accuracy, t: Date.now() }; mapNote(''); showHere(first);
+  }, e => { if (e.code === 1) { stopWatch(); mapNote('Standort ist gesperrt. Bitte in den iPhone-Einstellungen für diese App erlauben.'); } else if (!map.dot) mapNote('Noch kein Signal. Draußen klappt es meist besser.'); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+};
+const openMap = async () => {
+  if (DEMO) return mapNote('Die Karte gibt es nur in der richtigen App. In der Vorschau kann sie nicht laden.');
+  if (!map.box) {
+    mapNote('Karte wird geladen …');
+    try {
+      const c = (await config()).karte; await loadLeaflet();
+      if (!map.box) {
+        map.box = L.map('mapbox', { zoomControl: false, attributionControl: false }).setView([51.2, 10.3], 6);
+        L.control.attribution({ prefix: false }).addTo(map.box);
+        L.tileLayer(c.url, { maxZoom: c.maxZoom, attribution: c.hinweis }).addTo(map.box);
+        map.box.on('dragstart', () => { map.follow = false; $('follow').hidden = false; });
+      }
+    } catch { return mapNote(navigator.onLine === false ? 'Kein Internet, deshalb keine Karte.' : 'Die Karte konnte nicht geladen werden. Bitte nochmal auf- und zuklappen.'); }
+    mapNote('');
+  }
+  map.box.invalidateSize(); startWatch();
 };
 
 /* ---------- Speichern ---------- */
 let undo = null, toastT;
-const toast = (msg, fn) => {
+const toast = (msg, fn, label = 'Rückgängig') => {
   undo = fn || null;
-  $('toast').innerHTML = `${fn ? roll('schnitt') : ''}<span>${esc(msg)}</span>${fn ? '<button data-a="undo">Rückgängig</button>' : ''}`;
+  $('toast').innerHTML = `${fn ? roll('schnitt') : ''}<span>${esc(msg)}</span>${fn ? '<button data-a="undo">${label}</button>' : ''}`;
   $('toast').classList.add('on'); clearTimeout(toastT);
   toastT = setTimeout(() => { $('toast').classList.remove('on'); undo = null; }, fn ? 7000 : 4500);
 };
@@ -360,7 +373,7 @@ const VIEW = {
     <button class="btn go wide" data-a="backup">${UI.save}Sicherung erstellen</button><button class="btn wide" data-a="csv">${UI.sheet}Tabelle für Excel (CSV)</button>
     <label class="btn wide" for="imp">${UI.load}Sicherung einlesen<input id="imp" type="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;min-height:1px;height:1px;padding:0"></label></div>
     <div class="card sect"><h2>Auf den Home-Bildschirm</h2><p>In Safari auf Teilen tippen, dann „Zum Home-Bildschirm“. Danach die App immer über das Symbol öffnen, denn Safari und Symbol haben getrennte Speicher.</p></div>
-    <div class="card sect"><h2>Standort und Datenschutz</h2><p>Nur wenn du „Wo bin ich?“ antippst, geht deine Position an den Adressdienst von OpenStreetMap (Ersatz: Photon von Komoot). Klappst du die Karte auf, geht sie auch an Google. Notizen und Kontakte werden nie verschickt.</p><p class="mute">Adressdaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, ODbL. <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nutzungsregeln</a></p></div>
+    <div class="card sect"><h2>Standort und Datenschutz</h2><p>Nur wenn du „Wo bin ich?“ antippst, geht deine Position an den Adressdienst von OpenStreetMap (Ersatz: Photon von Komoot). Klappst du die Karte auf, lädt sie den Kartenausschnitt um dich herum ebenfalls von OpenStreetMap. Notizen und Kontakte werden nie verschickt.</p><p class="mute">Karte und Adressdaten © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a>, ODbL. <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nutzungsregeln</a></p></div>
     <div class="card sect"><h2>Alles löschen</h2><p>Entfernt alle Türen und Notizen von diesem Handy. Das lässt sich nur mit einer Sicherung zurückholen.</p><button class="btn red wide" data-a="wipe">${confirmId === 'wipe' ? 'Ja, alles endgültig löschen' : 'Alles löschen'}</button></div></div>`]
 };
 const monthNav = () => { const m = curMonth(); return `<div class="mnav"><button class="rnd" data-a="month" data-v="-1" aria-label="Monat zurück">${svg('<path d="M14.500 5l-7 7 7 7"/>')}</button><button class="mname" data-a="month" data-v="0" aria-label="${fMonth(m)}, zum aktuellen Monat">${fMonth(m)}${m !== plus(0).slice(0, 7) ? '<small>Zu heute</small>' : ''}</button><button class="rnd" data-a="month" data-v="1" aria-label="Monat vor">${svg('<path d="M9.500 5l7 7-7 7"/>')}</button></div>`; };
@@ -407,7 +420,7 @@ const draw = top => {
   const cur = v === 'strasse' ? 'strassen' : v === 'haus' ? tab : v, due = all().filter(isDue).length;
   $('nav').innerHTML = Object.entries(PAGES).map(([k, [t, d]]) => `<a href="#${k}" ${cur === k ? 'aria-current="page"' : ''}><span>${svg(d)}</span>${t}${k === 'offen' && due ? `<b aria-label="${due} heute dran">${due}</b>` : ''}</a>`).join('');
   $('gear').hidden = v === 'mehr';
-  $('map').hidden = v !== 'erfassen';
+  $('map').hidden = v !== 'erfassen'; if (v === 'erfassen') startWatch(); else stopWatch();
 };
 
 /* ---------- Ausgabe ---------- */
@@ -448,8 +461,12 @@ const restore = async file => {
 /* ---------- Bedienung ---------- */
 const ACT = {
   locate, save,
-  map: () => { map.open = !map.open; if (map.open) showMap(); else { map.src = ''; drawMap(); } if (map.open) $('map').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'end' }); },
-  mapnow: () => { showMap(true); },
+  map: () => {
+    map.open = !map.open; $('mapopen').hidden = !map.open; $('map').querySelector('.maphead').setAttribute('aria-expanded', map.open);
+    if (!map.open) return stopWatch();
+    $('map').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'end' }); openMap();
+  },
+  follow: () => { map.follow = true; $('follow').hidden = true; if (here) showHere(true); },
   nr: v => { form.nr = shift(form.nr, v * form.step); },
   step: v => { form.step = +v; },
   status: v => { form.status = v; if (v !== 'spaeter' && v !== 'nichtda') form.due = ''; },
@@ -509,6 +526,7 @@ document.addEventListener('input', e => {
   if (t.id === 'q') { query = t.value; $('res').innerHTML = results(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'imp' && e.target.files[0]) restore(e.target.files[0]); });
+document.addEventListener('visibilitychange', () => { document.hidden ? stopWatch() : startWatch(); });
 addEventListener('hashchange', () => { confirmId = ''; if (!['strassen', 'strasse', 'haus'].includes(view())) query = ''; draw(true); });
 
 /* ---------- Start ---------- */
@@ -524,10 +542,14 @@ addEventListener('hashchange', () => { confirmId = ''; if (!['strassen', 'strass
     } catch { $('notice').textContent = 'Achtung: Auf diesem Gerät kann nichts gespeichert werden. Bitte nicht im privaten Modus öffnen.'; $('notice').hidden = false; }
     const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     if (!app && idb && /iPhone|iPad|Android/.test(navigator.userAgent)) { $('notice').textContent = 'Zuerst über Teilen „Zum Home-Bildschirm“ hinzufügen, dann dort öffnen. Einträge aus dem Browser wandern nicht mit.'; $('notice').hidden = false; }
-    navigator.serviceWorker?.register('sw.js').catch(() => {});
+    const sw = navigator.serviceWorker;
+    if (sw) {
+      const had = !!sw.controller;
+      sw.register('sw.js').then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); })).catch(() => {});
+      sw.addEventListener('controllerchange', () => { if (had) toast('Neue Version ist da', () => location.reload(), 'Neu laden'); });
+    }
   }
   if (form.edit && !data.has(form.edit)) form = blank();
-  drawMap(); draw(true);
-  if (!DEMO) config().then(c => { map.key = c.googleMapsSchluessel || ''; drawMap(); }).catch(() => {});
+  buildMap(); draw(true);
 })();
 }

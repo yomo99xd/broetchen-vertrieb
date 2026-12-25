@@ -1,7 +1,17 @@
 {
   "adressdienste": [
-    { "typ": "nominatim", "url": "https://nominatim.openstreetmap.org/reverse" },
-    { "typ": "photon", "url": "https://photon.komoot.io/reverse" }
+    {
+      "typ": "nominatim",
+      "url": "https://nominatim.openstreetmap.org/reverse"
+    },
+    {
+      "typ": "photon",
+      "url": "https://photon.komoot.io/reverse"
+    }
   ],
-  "googleMapsSchluessel": ""
+  "karte": {
+    "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "maxZoom": 19,
+    "hinweis": "© <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap-Mitwirkende</a>"
+  }
 }

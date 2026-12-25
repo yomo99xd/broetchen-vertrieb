@@ -6,7 +6,7 @@ Reine Web-App ohne Build-Schritt. Läuft über GitHub Pages und lässt sich auf 
 
 - **Daten:** Alle Einträge liegen nur im Speicher des Handys, nicht in diesem Repository. Sicherung und Excel-Tabelle gibt es in der App unter „Mehr“.
 - **Adresssuche:** Nominatim von OpenStreetMap, Ersatz ist Photon. Nur auf Antippen, höchstens eine Anfrage pro Sekunde, keine Massenabfragen, keine Autovervollständigung. [Nutzungsregeln](https://operations.osmfoundation.org/policies/nominatim/). Die Dienste stehen in `config.json` und lassen sich dort tauschen oder abschalten.
-- **Google-Karte:** Ohne Schlüssel öffnet die Kartenzeile Google Maps. Mit einem Schlüssel für die Maps Embed API in `config.json` erscheint die Karte in der App. Den Schlüssel unbedingt auf die Adresse dieser Seite beschränken.
+- **Karte:** [Leaflet](https://leafletjs.com) mit Kacheln von OpenStreetMap, lädt erst beim Aufklappen. Kein Vorabladen für offline, siehe [Regeln für Kacheln](https://operations.osmfoundation.org/policies/tiles/). Der Kartendienst steht ebenfalls in `config.json`.
 - **Änderungen:** Bei jeder Änderung `VERSION` in `sw.js` hochzählen, sonst behalten Handys die alte Fassung.
 
-Adressdaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL. Schrift: Plus Jakarta Sans, SIL Open Font License.
+Adressdaten © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL. Schrift: Plus Jakarta Sans, SIL Open Font License. Karte: Leaflet, BSD-2-Clause.
